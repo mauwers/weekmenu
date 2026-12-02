@@ -938,13 +938,18 @@ function render(){
     const doAdd = async ()=>{
       const input = document.getElementById('extraInput');
       const onthoudBox = document.getElementById('onthoudVast');
+      const hoevInput = document.getElementById('extraHoeveelheid');
       const naam = input.value.trim();
       if(!naam) return;
+      const hoeveelheid = hoevInput ? hoevInput.value.trim() : '';
       const cat = guessCategorie(naam);
       const wd = planningCache[key];
       wd.extraItems = wd.extraItems || [];
-      wd.extraItems.push({id:uid(), naam, categorie:cat});
+      const nieuwItem = {id:uid(), naam, categorie:cat};
+      if(hoeveelheid) nieuwItem.hoeveelheid = hoeveelheid;
+      wd.extraItems.push(nieuwItem);
       input.value = '';
+      if(hoevInput) hoevInput.value = '';
       await saveWeek(currentMonday);
 
       if(onthoudBox && onthoudBox.checked){
@@ -956,8 +961,9 @@ function render(){
       }
     };
     extraAddBtn.onclick = doAdd;
-    document.getElementById('extraInput').addEventListener('keydown', (e)=>{
-      if(e.key==='Enter') doAdd();
+    ['extraInput','extraHoeveelheid'].forEach(id=>{
+      const el = document.getElementById(id);
+      if(el) el.addEventListener('keydown', (e)=>{ if(e.key==='Enter') doAdd(); });
     });
   }
 }
@@ -1118,7 +1124,12 @@ function getBoodschappenGroepen(plan, extraItems, extraGerechten){
     });
   });
   extraItems.forEach(item=>{
-    voegToe(item.naam, '', '', item.categorie || guessCategorie(item.naam), item.id);
+    // hoeveelheid zoals "2 kg", "6" of "een paar": getal + eenheid splitsen, zodat het kan samentellen met recept-ingrediënten
+    let hoev = '', eenh = '';
+    const hm = (item.hoeveelheid||'').trim().match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
+    if(hm){ hoev = hm[1]; eenh = hm[2].trim(); }
+    else if(item.hoeveelheid){ hoev = item.hoeveelheid.trim(); }
+    voegToe(item.naam, hoev, eenh, item.categorie || guessCategorie(item.naam), item.id);
   });
 
   const rows = Object.entries(agg).map(([key, v])=>{
@@ -1171,6 +1182,7 @@ function renderReceipt(plan, checked, extraItems, extraGerechten){
     }
     <div class="receipt-add">
       <input type="text" id="extraInput" placeholder="Extra item… (bv. hondenvoer)">
+      <input type="text" id="extraHoeveelheid" placeholder="Hoeveel?" aria-label="Hoeveelheid" style="flex:0 0 74px; min-width:0;">
       <button class="btn btn-primary" id="extraAddBtn">+ Toevoegen</button>
     </div>
     <label style="display:flex; align-items:center; gap:6px; font-size:0.75rem; color:#6b6b58; margin:-2px 0 10px; cursor:pointer;">
